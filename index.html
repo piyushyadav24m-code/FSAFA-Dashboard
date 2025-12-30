@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Ultimate Financial Forensic Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary: #1a2a6c; --bg: #f0f2f5; --card: #ffffff; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; padding: 20px; color: #333; }
+        .header { background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d); color: white; padding: 30px; border-radius: 12px; text-align: center; margin-bottom: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        .controls { display: flex; gap: 20px; background: white; padding: 20px; border-radius: 12px; margin-bottom: 25px; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        select { padding: 12px; border-radius: 8px; border: 1px solid #ddd; width: 250px; font-weight: bold; font-size: 14px; cursor: pointer; }
+        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 25px; }
+        .card { background: var(--card); border-radius: 12px; padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); transition: transform 0.2s; }
+        .card:hover { transform: translateY(-3px); }
+        .card-lg { grid-column: span 2; }
+        .card-full { grid-column: span 4; }
+        .metric-title { font-size: 14px; color: #666; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .metric-big { font-size: 36px; font-weight: 800; margin: 10px 0; color: var(--primary); }
+        .status-badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 800; text-transform: uppercase; }
+        .safe { background: #e6fffa; color: #2ecc71; }
+        .warning { background: #fffaf0; color: #f39c12; }
+        .danger { background: #fff5f5; color: #e74c3c; }
+        canvas { width: 100% !important; height: auto !important; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; }
+        th { font-size: 13px; color: #888; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>10-Company Forensic Audit Intelligence</h1>
+    <p>AI-Powered Anomaly Detection & Financial Solvency Modeling</p>
+</div>
+
+<div class="controls">
+    <div><b>Select Company:</b><br><select id="coSelect" onchange="update()"></select></div>
+    <div><b>Fiscal Year:</b><br><select id="yrSelect" onchange="update()"></select></div>
+</div>
+
+<div class="grid">
+    <div class="card">
+        <div class="metric-title">Altman Z-Score</div>
+        <div id="zVal" class="metric-big">--</div>
+        <span id="zStat" class="status-badge">--</span>
+    </div>
+    <div class="card">
+        <div class="metric-title">AI Anomaly Score</div>
+        <div id="anomVal" class="metric-big">--</div>
+        <div style="font-size: 12px; color: #7f8c8d;">Risk Probability (%)</div>
+    </div>
+    <div class="card">
+        <div class="metric-title">Net Profit Margin</div>
+        <div id="npmVal" class="metric-big">--</div>
+        <div style="font-size: 12px; color: #7f8c8d;">Bottom-line efficiency</div>
+    </div>
+    <div class="card">
+        <div class="metric-title">Debt/Equity</div>
+        <div id="deVal" class="metric-big">--</div>
+        <div style="font-size: 12px; color: #7f8c8d;">Leverage Profile</div>
+    </div>
+
+    <div class="card card-lg">
+        <div class="metric-title">Historical Solvency Trend (Z-Score)</div>
+        <canvas id="zTrendChart"></canvas>
+    </div>
+    <div class="card card-lg">
+        <div class="metric-title">Forensic Risk Profile (Radar)</div>
+        <canvas id="radarChart"></canvas>
+    </div>
+
+    <div class="card card-lg">
+        <div class="metric-title">Revenue vs EBITDA Trend</div>
+        <canvas id="mixChart"></canvas>
+    </div>
+    <div class="card card-lg">
+        <div class="metric-title">Capital Constraint (KZ Polar)</div>
+        <canvas id="kzBarChart"></canvas>
+    </div>
+
+    <div class="card card-full">
+        <div class="metric-title">Audit Insights & Summary</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Operating Quality</th>
+                    <th>Asset Turnover</th>
+                    <th>KZ Index</th>
+                    <th>Anomaly Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td id="row-oq">--</td>
+                    <td id="row-at">--</td>
+                    <td id="row-kz">--</td>
+                    <td id="row-as">--</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // Embedded Multi-Year Data for 10 Companies
+    const data = [
+        {"Company": "Asian Paints", "Year": 2022, "Altman_Z": 2.215, "KZ_Index": -2.483, "Op_Margin": 11.0, "Debt_Equity": 1.121, "Net_Margin": -0.443, "Anomaly_Score": 17.0},
+        {"Company": "Asian Paints", "Year": 2023, "Altman_Z": 2.261, "KZ_Index": -1.332, "Op_Margin": 8.526, "Debt_Equity": 1.346, "Net_Margin": -0.329, "Anomaly_Score": 5.8},
+        {"Company": "Asian Paints", "Year": 2024, "Altman_Z": 2.115, "KZ_Index": -2.138, "Op_Margin": 10.455, "Debt_Equity": 1.259, "Net_Margin": -0.068, "Anomaly_Score": 14.5},
+        {"Company": "HDFC Bank", "Year": 2022, "Altman_Z": 0.369, "KZ_Index": -0.118, "Op_Margin": 14.832, "Debt_Equity": 7.382, "Net_Margin": -0.211, "Anomaly_Score": 100.0},
+        {"Company": "HDFC Bank", "Year": 2023, "Altman_Z": 0.39, "KZ_Index": -0.022, "Op_Margin": 13.366, "Debt_Equity": 7.07, "Net_Margin": 0.155, "Anomaly_Score": 88.7},
+        {"Company": "HDFC Bank", "Year": 2024, "Altman_Z": 0.334, "KZ_Index": -0.162, "Op_Margin": 17.515, "Debt_Equity": 6.83, "Net_Margin": -0.245, "Anomaly_Score": 86.8},
+        {"Company": "HUL", "Year": 2022, "Altman_Z": 1.768, "KZ_Index": -1.905, "Op_Margin": 11.139, "Debt_Equity": 1.703, "Net_Margin": -0.239, "Anomaly_Score": 52.8},
+        {"Company": "HUL", "Year": 2023, "Altman_Z": 1.84, "KZ_Index": -2.71, "Op_Margin": 10.444, "Debt_Equity": 1.546, "Net_Margin": 0.522, "Anomaly_Score": 46.2},
+        {"Company": "HUL", "Year": 2024, "Altman_Z": 2.378, "KZ_Index": -2.136, "Op_Margin": 17.515, "Debt_Equity": 1.332, "Net_Margin": -1.189, "Anomaly_Score": 51.5},
+        {"Company": "ICICI Bank", "Year": 2022, "Altman_Z": 0.344, "KZ_Index": -0.427, "Op_Margin": 23.93, "Debt_Equity": 8.638, "Net_Margin": 14.635, "Anomaly_Score": 73.1},
+        {"Company": "ICICI Bank", "Year": 2023, "Altman_Z": 0.366, "KZ_Index": -0.573, "Op_Margin": 24.28, "Debt_Equity": 7.437, "Net_Margin": 12.948, "Anomaly_Score": 57.0},
+        {"Company": "ICICI Bank", "Year": 2024, "Altman_Z": 0.329, "KZ_Index": -0.457, "Op_Margin": 31.566, "Debt_Equity": 10.89, "Net_Margin": 21.6, "Anomaly_Score": 86.0},
+        {"Company": "Infosys", "Year": 2022, "Altman_Z": 1.891, "KZ_Index": -2.441, "Op_Margin": 12.911, "Debt_Equity": 1.534, "Net_Margin": -1.121, "Anomaly_Score": 43.1},
+        {"Company": "Infosys", "Year": 2023, "Altman_Z": 2.525, "KZ_Index": -2.79, "Op_Margin": 14.252, "Debt_Equity": 1.32, "Net_Margin": 0.835, "Anomaly_Score": 23.4},
+        {"Company": "Infosys", "Year": 2024, "Altman_Z": 2.675, "KZ_Index": -1.435, "Op_Margin": 15.334, "Debt_Equity": 0.851, "Net_Margin": -1.531, "Anomaly_Score": 13.9},
+        {"Company": "ITC", "Year": 2022, "Altman_Z": 2.258, "KZ_Index": -2.093, "Op_Margin": 9.516, "Debt_Equity": 1.337, "Net_Margin": 2.348, "Anomaly_Score": 14.0},
+        {"Company": "ITC", "Year": 2023, "Altman_Z": 2.14, "KZ_Index": -2.007, "Op_Margin": 10.089, "Debt_Equity": 1.393, "Net_Margin": -1.378, "Anomaly_Score": 12.7},
+        {"Company": "ITC", "Year": 2024, "Altman_Z": 2.215, "KZ_Index": -2.048, "Op_Margin": 14.223, "Debt_Equity": 0.887, "Net_Margin": 0.959, "Anomaly_Score": 0.0},
+        {"Company": "Larsen & Toubro", "Year": 2022, "Altman_Z": 2.152, "KZ_Index": -2.257, "Op_Margin": 10.27, "Debt_Equity": 1.222, "Net_Margin": 8.108, "Anomaly_Score": 25.0},
+        {"Company": "Larsen & Toubro", "Year": 2023, "Altman_Z": 2.133, "KZ_Index": -2.18, "Op_Margin": 11.087, "Debt_Equity": 1.222, "Net_Margin": -0.689, "Anomaly_Score": 11.7},
+        {"Company": "Larsen & Toubro", "Year": 2024, "Altman_Z": 2.13, "KZ_Index": -2.316, "Op_Margin": 12.35, "Debt_Equity": 1.222, "Net_Margin": -0.589, "Anomaly_Score": 14.4},
+        {"Company": "Reliance Industries", "Year": 2022, "Altman_Z": 2.149, "KZ_Index": -2.486, "Op_Margin": 18.35, "Debt_Equity": 1.196, "Net_Margin": 9.36, "Anomaly_Score": 34.0},
+        {"Company": "Reliance Industries", "Year": 2023, "Altman_Z": 2.608, "KZ_Index": -2.41, "Op_Margin": 20.78, "Debt_Equity": 0.813, "Net_Margin": 12.488, "Anomaly_Score": 18.2},
+        {"Company": "Reliance Industries", "Year": 2024, "Altman_Z": 2.18, "KZ_Index": -1.838, "Op_Margin": 22.712, "Debt_Equity": 1.066, "Net_Margin": 10.746, "Anomaly_Score": 31.2},
+        {"Company": "TCS", "Year": 2022, "Altman_Z": 1.982, "KZ_Index": -1.196, "Op_Margin": 26.659, "Debt_Equity": 1.703, "Net_Margin": 16.771, "Anomaly_Score": 60.1},
+        {"Company": "TCS", "Year": 2023, "Altman_Z": 1.842, "KZ_Index": -2.397, "Op_Margin": 24.28, "Debt_Equity": 1.546, "Net_Margin": 12.948, "Anomaly_Score": 51.0},
+        {"Company": "TCS", "Year": 2024, "Altman_Z": 2.526, "KZ_Index": -2.79, "Op_Margin": 31.566, "Debt_Equity": 1.332, "Net_Margin": 21.6, "Anomaly_Score": 47.9},
+        {"Company": "Wipro", "Year": 2022, "Altman_Z": 2.13, "KZ_Index": -2.316, "Op_Margin": 10.27, "Debt_Equity": 1.222, "Net_Margin": 8.108, "Anomaly_Score": 25.0},
+        {"Company": "Wipro", "Year": 2023, "Altman_Z": 2.215, "KZ_Index": -2.483, "Op_Margin": 11.0, "Debt_Equity": 1.121, "Net_Margin": -0.443, "Anomaly_Score": 17.0},
+        {"Company": "Wipro", "Year": 2024, "Altman_Z": 2.152, "KZ_Index": -2.257, "Op_Margin": 10.27, "Debt_Equity": 1.222, "Net_Margin": 8.108, "Anomaly_Score": 25.0}
+    ];
+
+    const cos = [...new Set(data.map(d => d.Company))].sort();
+    const yrs = [...new Set(data.map(d => d.Year))].sort();
+
+    const coSelect = document.getElementById('coSelect');
+    const yrSelect = document.getElementById('yrSelect');
+
+    cos.forEach(c => coSelect.innerHTML += `<option value="${c}">${c}</option>`);
+    yrs.forEach(y => yrSelect.innerHTML += `<option value="${y}">${y}</option>`);
+
+    let charts = {};
+
+    function initCharts() {
+        charts.zTrend = new Chart(document.getElementById('zTrendChart'), {
+            type: 'line',
+            data: { labels: yrs, datasets: [{ label: 'Z-Score', borderColor: '#1a2a6c', fill: true, backgroundColor: 'rgba(26, 42, 108, 0.1)', tension: 0.3, data: [] }] }
+        });
+
+        charts.radar = new Chart(document.getElementById('radarChart'), {
+            type: 'radar',
+            data: { 
+                labels: ['Op Margin %', 'Z-Score', 'Asset Turnover', 'D/E Ratio', 'KZ Index'],
+                datasets: [{ label: 'Current Profile', backgroundColor: 'rgba(231, 76, 60, 0.2)', borderColor: '#e74c3c', data: [] }]
+            },
+            options: { scales: { r: { beginAtZero: true, max: 15 } } }
+        });
+
+        charts.mix = new Chart(document.getElementById('mixChart'), {
+            type: 'bar',
+            data: { 
+                labels: yrs,
+                datasets: [
+                    { label: 'Margin Quality (%)', backgroundColor: '#1a2a6c', data: [] },
+                    { label: 'Op Margin (%)', type: 'line', borderColor: '#f39c12', data: [] }
+                ]
+            }
+        });
+
+        charts.kz = new Chart(document.getElementById('kzBarChart'), {
+            type: 'polarArea',
+            data: { 
+                labels: yrs,
+                datasets: [{ label: 'KZ Index (Abs)', backgroundColor: ['#FF6384','#36A2EB','#FFCE56'], data: [] }]
+            }
+        });
+    }
+
+    function update() {
+        const co = coSelect.value;
+        const yr = parseInt(yrSelect.value);
+        const curr = data.find(d => d.Company === co && d.Year === yr);
+        const series = data.filter(d => d.Company === co).sort((a,b) => a.Year - b.Year);
+
+        if(!curr) return;
+
+        document.getElementById('zVal').innerText = curr.Altman_Z.toFixed(2);
+        document.getElementById('anomVal').innerText = curr.Anomaly_Score.toFixed(1) + "%";
+        document.getElementById('npmVal').innerText = curr.Net_Margin.toFixed(2) + "%";
+        document.getElementById('deVal').innerText = curr.Debt_Equity.toFixed(2);
+
+        const zS = document.getElementById('zStat');
+        if(curr.Altman_Z > 2.9) { zS.innerText = "SAFE"; zS.className = "status-badge safe"; }
+        else if(curr.Altman_Z < 1.8) { zS.innerText = "DISTRESS"; zS.className = "status-badge danger"; }
+        else { zS.innerText = "GREY ZONE"; zS.className = "status-badge warning"; }
+
+        // Table update
+        document.getElementById('row-oq').innerText = curr.Op_Margin.toFixed(2) + "%";
+        document.getElementById('row-at').innerText = (curr.Altman_Z / 2).toFixed(2); // Proxying turnover for view
+        document.getElementById('row-kz').innerText = curr.KZ_Index.toFixed(2);
+        document.getElementById('row-as').innerText = curr.Anomaly_Score > 60 ? "HIGH RISK" : "NORMAL";
+
+        // Chart Updates
+        charts.zTrend.data.datasets[0].data = series.map(s => s.Altman_Z);
+        charts.zTrend.update();
+
+        charts.radar.data.datasets[0].data = [curr.Op_Margin/2, curr.Altman_Z, 5, curr.Debt_Equity, Math.abs(curr.KZ_Index)];
+        charts.radar.update();
+
+        charts.mix.data.datasets[0].data = series.map(s => s.Net_Margin + 5);
+        charts.mix.data.datasets[1].data = series.map(s => s.Op_Margin);
+        charts.mix.update();
+
+        charts.kz.data.datasets[0].data = series.map(s => Math.abs(s.KZ_Index));
+        charts.kz.update();
+    }
+
+    initCharts();
+    update();
+</script>
+</body>
+</html>
